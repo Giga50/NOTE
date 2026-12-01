@@ -20,6 +20,7 @@ namespace Note
             if (rootFrame == null)
             {
                 rootFrame = new Frame();
+                rootFrame.NavigationFailed += OnNavigationFailed;
                 Window.Current.Content = rootFrame;
             }
 
@@ -28,8 +29,14 @@ namespace Note
                 rootFrame.Navigate(typeof(MainPage), e.Arguments);
             }
 
-            Window.Current.Content = rootFrame;
             Window.Current.Activate();
+        }
+
+        private void OnNavigationFailed(
+            object sender,
+            NavigationFailedEventArgs e)
+        {
+            e.Handled = true;
         }
 
         private void OnSuspending(
