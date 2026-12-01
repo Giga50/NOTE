@@ -4,11 +4,12 @@ name: Build Note ARM
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Checkout
@@ -42,7 +43,8 @@ jobs:
             $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 
             try {
-              $graphics.Clear([System.Drawing.Color]::Transparent)
+              $graphics.Clear([System.Drawing.Color]::Transparent
+              )
               $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
               $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
 
@@ -102,57 +104,78 @@ jobs:
 
           $appx = Get-ChildItem -Path . -Recurse -Filter *.appx |
             Where-Object {
-              $_.FullName -notmatch '\\(Dependencies|AppxPackages)\\'
+              $_.FullName -notmatch '\\Dependencies\\|\\AppxPackages\\'
             } |
             Sort-Object LastWriteTime -Descending |
             Select-Object -First 1
 
-          if (-not $appx) {
-            throw "APPX package not found"
+          if (!$appx) {
+            throw "APPX not found"
           }
 
           $cert = New-SelfSignedCertificate `
             -Type Custom `
             -Subject "CN=Giga50" `
-            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -KeyAlgorithm RSA `
+            -KeyLength 2048 `
+            -HashAlgorithm SHA256 `
             -KeyUsage DigitalSignature `
-            -FriendlyName "Giga50 Note"
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -NotAfter (Get-Date).AddYears(5) `
+            -TextExtension @(
+              "2.5.29.37={text}1.3.6.1.5.5.7.3.3"
+            )
 
-          $passwordText = [Guid]::NewGuid().ToString("N") + "N0te!"
-          $password = ConvertTo-SecureString $passwordText -AsPlainText -Force
+          $password = ConvertTo-SecureString `
+            "note-build-password" `
+            -AsPlainText -Force
+
+          $pfxPath = Join-Path $PWD "Giga50.pfx"
+          $cerPath = Join-Path $PWD "Giga50.cer"
 
           Export-PfxCertificate `
             -Cert $cert `
-            -FilePath "$PWD\Note.pfx" `
+            -FilePath $pfxPath `
             -Password $password | Out-Null
 
           Export-Certificate `
             -Cert $cert `
-            -FilePath "$PWD\Giga50.cer" | Out-Null
+            -FilePath $cerPath | Out-Null
 
-          $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+          $sdkPath = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
 
-          $signtool = Get-ChildItem $kits -Filter signtool.exe -Recurse |
-            Where-Object { $_.FullName -match '\\x64\\' } |
+          $signTool = Get-ChildItem $sdkPath `
+            -Filter signtool.exe -Recurse |
+            Where-Object {
+              $_.FullName -match '\\x64\\signtool.exe$'
+            } |
             Sort-Object FullName -Descending |
             Select-Object -First 1
 
-          if (-not $signtool) {
+          if (!$signTool) {
             throw "SignTool not found"
           }
 
-          & $signtool.FullName sign /fd SHA256 /f "$PWD\Note.pfx" /p $passwordText $appx.FullName
+          & $signTool.FullName sign `
+            /fd SHA256 `
+            /f $pfxPath `
+            /p "note-build-password" `
+            $appx.FullName
 
           if ($LASTEXITCODE -ne 0) {
             throw "APPX signing failed"
           }
 
-          New-Item -ItemType Directory -Force -Path output | Out-Null
+          $output = Join-Path $PWD "output"
+          New-Item -ItemType Directory -Force $output | Out-Null
 
-          Copy-Item $appx.FullName output\Note-ARM.appx
-          Copy-Item "$PWD\Giga50.cer" output\Giga50.cer
+          Copy-Item $appx.FullName "$output\Note-ARM.appx"
+          Copy-Item $cerPath "$output\Giga50.cer"
 
-          Compress-Archive -Path output\* -DestinationPath Note-ARM-Installer.zip -Force
+          Compress-Archive `
+            -Path "$output\Note-ARM.appx", "$output\Giga50.cer" `
+            -DestinationPath "$PWD\Note-ARM-Installer.zip" `
+            -Force
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
