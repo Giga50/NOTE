@@ -1,3 +1,4 @@
+
 <Page
     x:Class="Note.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -17,35 +18,43 @@
                    Foreground="White"
                    Margin="0,0,0,12"/>
 
-        <StackPanel Grid.Row="1" Spacing="8">
+        <StackPanel Grid.Row="1">
+
             <TextBox x:Name="TitleBox"
                      Header="Название"
-                     PlaceholderText="Новая заметка"/>
+                     PlaceholderText="Новая заметка"
+                     Margin="0,0,0,8"/>
 
             <TextBox x:Name="ContentBox"
                      Header="Текст заметки"
                      PlaceholderText="Напиши что-нибудь..."
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
-                     MinHeight="100"/>
+                     MinHeight="100"
+                     Margin="0,0,0,8"/>
 
             <TextBlock Text="Напоминание"
-                       Foreground="White"/>
+                       Foreground="White"
+                       Margin="0,0,0,4"/>
 
             <DatePicker x:Name="ReminderDate"
-                        HorizontalAlignment="Stretch"/>
+                        HorizontalAlignment="Stretch"
+                        Margin="0,0,0,4"/>
 
             <TimePicker x:Name="ReminderTime"
-                        HorizontalAlignment="Stretch"/>
+                        HorizontalAlignment="Stretch"
+                        Margin="0,0,0,8"/>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal">
                 <Button Content="Сохранить"
                         Click="Save_Click"
                         Background="#7965ED"
-                        Foreground="White"/>
+                        Foreground="White"
+                        Margin="0,0,6,0"/>
 
                 <Button Content="Новая"
-                        Click="New_Click"/>
+                        Click="New_Click"
+                        Margin="0,0,6,0"/>
 
                 <Button Content="Удалить"
                         Click="Delete_Click"/>
@@ -53,7 +62,9 @@
 
             <TextBox x:Name="SearchBox"
                      PlaceholderText="Поиск заметок..."
-                     TextChanged="Search_TextChanged"/>
+                     TextChanged="Search_TextChanged"
+                     Margin="0,8,0,0"/>
+
         </StackPanel>
 
         <ListView x:Name="NotesList"
@@ -61,9 +72,11 @@
                   Margin="0,12,0,0"
                   SelectionChanged="NotesList_SelectionChanged"
                   Background="Transparent">
+
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel Padding="10" Spacing="4">
+                    <StackPanel Padding="10">
+
                         <TextBlock Text="{Binding Title}"
                                    FontSize="18"
                                    FontWeight="SemiBold"
@@ -72,14 +85,18 @@
                         <TextBlock Text="{Binding Content}"
                                    Foreground="#BBBBBB"
                                    TextWrapping="Wrap"
-                                   MaxLines="3"/>
+                                   MaxLines="3"
+                                   Margin="0,4,0,0"/>
 
                         <TextBlock Text="{Binding CreatedText}"
                                    Foreground="#888888"
-                                   FontSize="12"/>
+                                   FontSize="12"
+                                   Margin="0,4,0,0"/>
+
                     </StackPanel>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
     </Grid>
 </Page>
