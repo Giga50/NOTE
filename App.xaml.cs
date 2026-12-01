@@ -1,5 +1,7 @@
+
 using Windows.ApplicationModel.Activation;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
 
 namespace Note
 {
@@ -22,8 +24,11 @@ namespace Note
             }
 
             if (rootFrame.Content == null)
+            {
                 rootFrame.Navigate(typeof(MainPage), e.Arguments);
+            }
 
+            Window.Current.Content = rootFrame;
             Window.Current.Activate();
         }
 
