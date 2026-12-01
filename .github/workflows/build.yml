@@ -1,3 +1,4 @@
+
 name: Build Note ARM
 
 on:
@@ -16,17 +17,83 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Generate five app assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.Drawing
+
+          $source = Join-Path $PWD "Assets\Logo.png"
+          $assets = Join-Path $PWD "Assets"
+
+          if (-not (Test-Path $source)) {
+            throw "Assets/Logo.png not found"
+          }
+
+          function New-PngAsset {
+            param(
+              [string]$Name,
+              [int]$Width,
+              [int]$Height
+            )
+
+            $inputImage = [System.Drawing.Image]::FromFile($source)
+            $bitmap = New-Object System.Drawing.Bitmap($Width, $Height)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+
+            try {
+              $graphics.Clear([System.Drawing.Color]::Transparent)
+              $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+              $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+
+              $scale = [Math]::Min(
+                $Width / $inputImage.Width,
+                $Height / $inputImage.Height
+              )
+
+              $drawWidth = [Math]::Max(1, [int][Math]::Round($inputImage.Width * $scale))
+              $drawHeight = [Math]::Max(1, [int][Math]::Round($inputImage.Height * $scale))
+
+              $x = [int](($Width - $drawWidth) / 2)
+              $y = [int](($Height - $drawHeight) / 2)
+
+              $graphics.DrawImage($inputImage, $x, $y, $drawWidth, $drawHeight)
+
+              $bitmap.Save(
+                (Join-Path $assets $Name),
+                [System.Drawing.Imaging.ImageFormat]::Png
+              )
+            }
+            finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+              $inputImage.Dispose()
+            }
+          }
+
+          New-PngAsset "StoreLogo.png" 50 50
+          New-PngAsset "Square150x150Logo.png" 150 150
+          New-PngAsset "Square44x44Logo.png" 44 44
+          New-PngAsset "Wide310x150Logo.png" 310 150
+          New-PngAsset "SplashScreen.png" 620 300
+
       - name: Build ARM APPX
         shell: pwsh
         run: |
-          msbuild Note.csproj `
-            /restore `
+          $ErrorActionPreference = "Stop"
+
+          msbuild Note.csproj /restore /m `
             /p:Configuration=Release `
             /p:Platform=ARM `
             /p:AppxBundle=Never `
             /p:AppxPackageSigningEnabled=false `
             /p:UapAppxPackageBuildMode=SideloadOnly `
-            /p:GenerateAppxPackageOnBuild=true
+            /p:GenerateAppxPackageOnBuild=true `
+            /verbosity:minimal
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "ARM APPX build failed"
+          }
 
       - name: Sign APPX and prepare installer
         shell: pwsh
@@ -34,7 +101,10 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           $appx = Get-ChildItem -Path . -Recurse -Filter *.appx |
-            Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
+            Where-Object {
+              $_.FullName -notmatch '\\(Dependencies|AppxPackages)\\'
+            } |
+            Sort-Object LastWriteTime -Descending |
             Select-Object -First 1
 
           if (-not $appx) {
@@ -48,8 +118,8 @@ jobs:
             -KeyUsage DigitalSignature `
             -FriendlyName "Giga50 Note"
 
-          $password = ConvertTo-SecureString `
-            "NoteBuild2026!" -AsPlainText -Force
+          $passwordText = [Guid]::NewGuid().ToString("N") + "N0te!"
+          $password = ConvertTo-SecureString $passwordText -AsPlainText -Force
 
           Export-PfxCertificate `
             -Cert $cert `
@@ -60,9 +130,9 @@ jobs:
             -Cert $cert `
             -FilePath "$PWD\Giga50.cer" | Out-Null
 
-          $signtool = Get-ChildItem `
-            "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
-            -Filter signtool.exe -Recurse |
+          $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+
+          $signtool = Get-ChildItem $kits -Filter signtool.exe -Recurse |
             Where-Object { $_.FullName -match '\\x64\\' } |
             Sort-Object FullName -Descending |
             Select-Object -First 1
@@ -71,11 +141,7 @@ jobs:
             throw "SignTool not found"
           }
 
-          & $signtool.FullName sign `
-            /fd SHA256 `
-            /f "$PWD\Note.pfx" `
-            /p "NoteBuild2026!" `
-            $appx.FullName
+          & $signtool.FullName sign /fd SHA256 /f "$PWD\Note.pfx" /p $passwordText $appx.FullName
 
           if ($LASTEXITCODE -ne 0) {
             throw "APPX signing failed"
@@ -84,15 +150,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path output | Out-Null
 
           Copy-Item $appx.FullName output\Note-ARM.appx
-          Copy-Item Giga50.cer output\Giga50.cer
+          Copy-Item "$PWD\Giga50.cer" output\Giga50.cer
 
-          Compress-Archive `
-            -Path output\* `
-            -DestinationPath Note-ARM-Installer.zip `
-            -Force
+          Compress-Archive -Path output\* -DestinationPath Note-ARM-Installer.zip -Force
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: Note-ARM-Installer
           path: Note-ARM-Installer.zip
+          if-no-files-found: error
+          
