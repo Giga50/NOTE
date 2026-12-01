@@ -1,0 +1,85 @@
+<Page
+    x:Class="Note.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#101116">
+
+    <Grid Padding="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Note"
+                   FontSize="30"
+                   FontWeight="SemiBold"
+                   Foreground="White"
+                   Margin="0,0,0,12"/>
+
+        <StackPanel Grid.Row="1" Spacing="8">
+            <TextBox x:Name="TitleBox"
+                     Header="Название"
+                     PlaceholderText="Новая заметка"/>
+
+            <TextBox x:Name="ContentBox"
+                     Header="Текст заметки"
+                     PlaceholderText="Напиши что-нибудь..."
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="100"/>
+
+            <TextBlock Text="Напоминание"
+                       Foreground="White"/>
+
+            <DatePicker x:Name="ReminderDate"
+                        HorizontalAlignment="Stretch"/>
+
+            <TimePicker x:Name="ReminderTime"
+                        HorizontalAlignment="Stretch"/>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Сохранить"
+                        Click="Save_Click"
+                        Background="#7965ED"
+                        Foreground="White"/>
+
+                <Button Content="Новая"
+                        Click="New_Click"/>
+
+                <Button Content="Удалить"
+                        Click="Delete_Click"/>
+            </StackPanel>
+
+            <TextBox x:Name="SearchBox"
+                     PlaceholderText="Поиск заметок..."
+                     TextChanged="Search_TextChanged"/>
+        </StackPanel>
+
+        <ListView x:Name="NotesList"
+                  Grid.Row="2"
+                  Margin="0,12,0,0"
+                  SelectionChanged="NotesList_SelectionChanged"
+                  Background="Transparent">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Padding="10" Spacing="4">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="White"/>
+
+                        <TextBlock Text="{Binding Content}"
+                                   Foreground="#BBBBBB"
+                                   TextWrapping="Wrap"
+                                   MaxLines="3"/>
+
+                        <TextBlock Text="{Binding CreatedText}"
+                                   Foreground="#888888"
+                                   FontSize="12"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>
