@@ -1,0 +1,98 @@
+name: Build Note ARM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build ARM APPX
+        shell: pwsh
+        run: |
+          msbuild Note.csproj `
+            /restore `
+            /p:Configuration=Release `
+            /p:Platform=ARM `
+            /p:AppxBundle=Never `
+            /p:AppxPackageSigningEnabled=false `
+            /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:GenerateAppxPackageOnBuild=true
+
+      - name: Sign APPX and prepare installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $appx = Get-ChildItem -Path . -Recurse -Filter *.appx |
+            Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
+            Select-Object -First 1
+
+          if (-not $appx) {
+            throw "APPX package not found"
+          }
+
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject "CN=Giga50" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -KeyUsage DigitalSignature `
+            -FriendlyName "Giga50 Note"
+
+          $password = ConvertTo-SecureString `
+            "NoteBuild2026!" -AsPlainText -Force
+
+          Export-PfxCertificate `
+            -Cert $cert `
+            -FilePath "$PWD\Note.pfx" `
+            -Password $password | Out-Null
+
+          Export-Certificate `
+            -Cert $cert `
+            -FilePath "$PWD\Giga50.cer" | Out-Null
+
+          $signtool = Get-ChildItem `
+            "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
+            -Filter signtool.exe -Recurse |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+          if (-not $signtool) {
+            throw "SignTool not found"
+          }
+
+          & $signtool.FullName sign `
+            /fd SHA256 `
+            /f "$PWD\Note.pfx" `
+            /p "NoteBuild2026!" `
+            $appx.FullName
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "APPX signing failed"
+          }
+
+          New-Item -ItemType Directory -Force -Path output | Out-Null
+
+          Copy-Item $appx.FullName output\Note-ARM.appx
+          Copy-Item Giga50.cer output\Giga50.cer
+
+          Compress-Archive `
+            -Path output\* `
+            -DestinationPath Note-ARM-Installer.zip `
+            -Force
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Note-ARM-Installer
+          path: Note-ARM-Installer.zip
