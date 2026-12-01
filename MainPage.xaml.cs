@@ -1,12 +1,12 @@
+
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Windows.Data.Json;
+using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Notifications;
-using Windows.Data.Xml.Dom;
 
 namespace Note
 {
@@ -22,7 +22,7 @@ namespace Note
 
         public MainPage()
         {
-            this.InitializeComponent();
+            InitializeComponent();
 
             ReminderDate.Date = DateTimeOffset.Now;
             ReminderTime.Time = DateTime.Now.AddMinutes(5).TimeOfDay;
@@ -37,13 +37,13 @@ namespace Note
         {
             try
             {
-                if (!Windows.Storage.ApplicationData.Current
-                    .LocalSettings.Values.ContainsKey("Notes"))
+                var settings =
+                    Windows.Storage.ApplicationData.Current.LocalSettings;
+
+                if (!settings.Values.ContainsKey("Notes"))
                     return;
 
-                string json = Windows.Storage.ApplicationData.Current
-                    .LocalSettings.Values["Notes"].ToString();
-
+                string json = settings.Values["Notes"].ToString();
                 JsonArray array = JsonArray.Parse(json);
 
                 foreach (JsonValue value in array)
@@ -93,10 +93,9 @@ namespace Note
 
             VisibleNotes.Clear();
 
-            foreach (var note in Notes
-                .Where(n =>
-                    n.Title.ToLower().Contains(query) ||
-                    n.Content.ToLower().Contains(query)))
+            foreach (var note in Notes.Where(n =>
+                (n.Title ?? "").ToLower().Contains(query) ||
+                (n.Content ?? "").ToLower().Contains(query)))
             {
                 VisibleNotes.Add(note);
             }
@@ -145,7 +144,6 @@ namespace Note
                 return;
 
             Notes.Remove(SelectedNote);
-
             SelectedNote = null;
 
             SaveNotes();
@@ -185,8 +183,7 @@ namespace Note
         private void ScheduleReminder(string title)
         {
             DateTimeOffset deliveryTime =
-                ReminderDate.Date +
-                ReminderTime.Time;
+                ReminderDate.Date + ReminderTime.Time;
 
             if (deliveryTime <= DateTimeOffset.Now)
                 return;
@@ -198,10 +195,14 @@ namespace Note
                 xml.LoadXml(
                     "<toast><visual><binding template='ToastGeneric'>" +
                     "<text>Напоминание</text>" +
-                    "<text>" +
-                    System.Security.SecurityElement.Escape(title) +
-                    "</text>" +
                     "</binding></visual></toast>");
+
+                IXmlNode binding =
+                    xml.GetElementsByTagName("binding").Item(0);
+
+                XmlElement textElement = xml.CreateElement("text");
+                textElement.AppendChild(xml.CreateTextNode(title));
+                binding.AppendChild(textElement);
 
                 ScheduledToastNotification notification =
                     new ScheduledToastNotification(xml, deliveryTime);
@@ -212,7 +213,6 @@ namespace Note
             }
             catch
             {
-                // Уведомления могут быть недоступны на некоторых сборках WM10.
             }
         }
     }
